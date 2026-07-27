@@ -23,7 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     // State
     var pushNotifications by remember { mutableStateOf(true) }
@@ -190,6 +191,7 @@ fun SettingsScreen(
         SignOutDialog(
             onConfirm = {
                 showSignOutDialog = false
+                onSignOut()
             },
             onDismiss = { showSignOutDialog = false }
         )

@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material3.*
@@ -41,23 +42,48 @@ fun ModeratorDashboard() {
 
     var unapprovedProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
     var orders by remember { mutableStateOf<List<Order>>(emptyList()) }
+    var supportRequests by remember { mutableStateOf<List<SupportRequest>>(emptyList()) }
     var selectedTab by remember { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
 
     fun loadData() {
         scope.launch(Dispatchers.IO) {
             isLoading = true
-            val p = productRepo.getUnapprovedProducts().toMutableList()
-            // Add mock data if empty for preview purposes
+            var p = productRepo.getUnapprovedProducts()
+            // Add mock data to DB if entirely empty for preview purposes
             if (p.isEmpty()) {
-                p.add(Product("1", "Matte Lipstick - Crimson", "Makeup", 19.99, "https://example.com/lipstick.jpg", false))
-                p.add(Product("2", "Silk Blouse - Emerald", "Clothing", 49.99, "https://example.com/blouse.jpg", false))
-                p.add(Product("3", "Highlighter Palette", "Makeup", 25.50, "https://example.com/highlighter.jpg", false))
+                val timeId = System.currentTimeMillis().toString()
+                productRepo.addProduct(Product(id = "unapproved_1_$timeId", name = "Matte Lipstick - Crimson", category = "Makeup", price = 19.99, imageUrl = "https://example.com/lipstick.jpg", isApproved = false, description = ""))
+                productRepo.addProduct(Product(id = "unapproved_2_$timeId", name = "Silk Blouse - Emerald", category = "Clothing", price = 49.99, imageUrl = "https://example.com/blouse.jpg", isApproved = false, description = ""))
+                productRepo.addProduct(Product(id = "unapproved_3_$timeId", name = "Highlighter Palette", category = "Makeup", price = 25.50, imageUrl = "https://example.com/highlighter.jpg", isApproved = false, description = ""))
+                productRepo.addProduct(Product(id = "unapproved_4_$timeId", name = "Leather Handbag - Black", category = "Accessories", price = 89.99, imageUrl = "https://example.com/handbag.jpg", isApproved = false, description = ""))
+                productRepo.addProduct(Product(id = "unapproved_5_$timeId", name = "Velvet Evening Dress", category = "Clothing", price = 129.99, imageUrl = "https://example.com/dress.jpg", isApproved = false, description = ""))
+                p = productRepo.getUnapprovedProducts()
             }
-            val o = orderRepo.getAllOrders()
+            
+            var o = orderRepo.getAllOrders()
+            if (o.isEmpty()) {
+                orderRepo.addOrder(Order(id = "1001", userId = 1, status = "Confirmed", total = 120.50, date = "2024-05-20"))
+                orderRepo.addOrder(Order(id = "1002", userId = 2, status = "Shipped", total = 45.00, date = "2024-05-21"))
+                orderRepo.addOrder(Order(id = "1003", userId = 3, status = "Out for Delivery", total = 89.99, date = "2024-05-22"))
+                orderRepo.addOrder(Order(id = "1004", userId = 4, status = "Delivered", total = 210.00, date = "2024-05-23"))
+                orderRepo.addOrder(Order(id = "1005", userId = 5, status = "Confirmed", total = 35.75, date = "2024-05-24"))
+                o = orderRepo.getAllOrders()
+            }
+
+            // Dummy Support Requests
+            val r = listOf(
+                SupportRequest("REQ-001", "Jane Doe", "Received wrong item in order #1002", "Pending"),
+                SupportRequest("REQ-002", "John Smith", "App is crashing on checkout", "In Progress"),
+                SupportRequest("REQ-003", "Alice Johnson", "Need refund for order #1001", "Pending"),
+                SupportRequest("REQ-004", "Bob Brown", "Where is my order #1003?", "Resolved"),
+                SupportRequest("REQ-005", "Emma Davis", "Product damaged upon arrival", "Pending")
+            )
+
             withContext(Dispatchers.Main) {
                 unapprovedProducts = p
                 orders = o
+                supportRequests = r
                 isLoading = false
             }
         }
@@ -86,6 +112,13 @@ fun ModeratorDashboard() {
                     Text("Order Tracking")
                 }
             }
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+                    Icon(Icons.Default.Email, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Requests")
+                }
+            }
         }
 
         if (isLoading) {
@@ -110,7 +143,7 @@ fun ModeratorDashboard() {
                             }
                         }
                     }
-                } else {
+                } else if (selectedTab == 1) {
                     if (orders.isEmpty()) {
                         item { Text("No orders found.", modifier = Modifier.padding(16.dp)) }
                     }
@@ -120,6 +153,63 @@ fun ModeratorDashboard() {
                                 orderRepo.updateOrderStatus(order.id, newStatus)
                                 loadData()
                             }
+                        }
+                    }
+                } else {
+                    if (supportRequests.isEmpty()) {
+                        item { Text("No requests found.", modifier = Modifier.padding(16.dp)) }
+                    }
+                    items(supportRequests) { request ->
+                        SupportRequestCard(request) { newStatus ->
+                            val updatedRequests = supportRequests.map { 
+                                if (it.id == request.id) it.copy(status = newStatus) else it 
+                            }
+                            supportRequests = updatedRequests
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+data class SupportRequest(val id: String, val user: String, val issue: String, val status: String)
+
+@Composable
+fun SupportRequestCard(request: SupportRequest, onStatusChange: (String) -> Unit) {
+    var showMenu by remember { mutableStateOf(false) }
+    val statuses = listOf("Pending", "In Progress", "Resolved")
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = AppWhite),
+        elevation = CardDefaults.cardElevation(4.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Request #${request.id}", fontWeight = FontWeight.Bold)
+                Text(request.user, fontSize = 12.sp, color = Color.Gray)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(request.issue, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Status: ", fontSize = 14.sp)
+                Box {
+                    TextButton(onClick = { showMenu = true }) {
+                        Text(request.status, fontWeight = FontWeight.Bold, color = YellowAccent)
+                    }
+                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        statuses.forEach { status ->
+                            DropdownMenuItem(
+                                text = { Text(status) },
+                                onClick = {
+                                    onStatusChange(status)
+                                    showMenu = false
+                                }
+                            )
                         }
                     }
                 }

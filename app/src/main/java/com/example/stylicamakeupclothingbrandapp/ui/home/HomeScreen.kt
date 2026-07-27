@@ -359,7 +359,16 @@ fun HomeScreen(navController: NavController) {
                     }
                     "PROFILE" -> { ProfileScreen(navController = navController) }
 
-                    "SETTINGS" -> { SettingsScreen(onBack = { bottomNavIndex = 0 }) }
+                    "SETTINGS" -> { 
+                        SettingsScreen(
+                            onBack = { bottomNavIndex = 0 },
+                            onSignOut = {
+                                navController.navigate(com.example.stylicamakeupclothingbrandapp.navigation.Routes.LOGIN) {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            }
+                        ) 
+                    }
                 }
             }
         }

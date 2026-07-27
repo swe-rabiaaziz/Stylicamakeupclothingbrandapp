@@ -87,7 +87,14 @@ fun StylicaApp() {
             AddressEditorScreen(navController = navController)
         }
         composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onSignOut = {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
         }
         composable(Routes.FAVORITES) {
         }
@@ -107,6 +114,7 @@ fun StylicaApp() {
         composable(Routes.ADMIN_USERS) {
             AdminUserManagementScreen(navController)
         }
+
         composable(Routes.ADMIN_EMPLOYEES) {
             AdminEmployeeManagementScreen(navController)
         }
